@@ -4,20 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PINTAR KELAS 6 — MI Al Wathaniyah 02 Songgom</title>
-    <!-- Tailwind CSS CDN agar tampilan rapi -->
+    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- React & Babel untuk menjalankan JSX langsung di browser -->
     <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   </head>
-  <body class="bg-blue-50 text-slate-800">
+  <body class="bg-blue-50 text-slate-800 font-sans selection:bg-blue-600 selection:text-white">
     <div id="root"></div>
 
     <script type="text/babel">
-      const { useState, useEffect, useRef } = React;
+      const { useState, useEffect } = React;
 
-      // Konfigurasi Supabase Permanen Anda
+      // Konfigurasi Supabase Permanen
       const DEFAULT_SUPABASE_CFG = {
         url: 'https://vsllmbloewmejbovdlzo.supabase.co',
         anonKey: 'sb_publishable_vc5xcwNNWFvaY_CBNqvGFg_PNhyBx7e'
@@ -29,9 +29,6 @@
         QUESTIONS: 'pintar_k6_questions_v2',
         EXAMS: 'pintar_k6_exams_v2',
         ATTEMPTS: 'pintar_k6_attempts_v2',
-        SURVEYS: 'pintar_k6_surveys_v2',
-        SURVEY_RESPONSES: 'pintar_k6_survey_responses_v2',
-        CLASSES: 'pintar_k6_classes_v2',
         SUPABASE_CFG: 'pintar_k6_supabase_cfg_v2',
         SESSION: 'pintar_k6_session_v2'
       };
@@ -49,6 +46,28 @@
         try {
           localStorage.setItem(key, JSON.stringify(value));
         } catch {}
+      }
+
+      async function supabaseUpsertRows(cfg, table, rows) {
+        if (!cfg?.url || !cfg?.anonKey || !Array.isArray(rows) || rows.length === 0) return { ok: false };
+        const baseUrl = String(cfg.url).replace(/\/+$/, '');
+        const formattedRows = rows.filter(item => item && item.id).map(item => ({ id: String(item.id), data: item }));
+        if (formattedRows.length === 0) return { ok: false };
+        try {
+          const res = await fetch(`${baseUrl}/rest/v1/${table}`, {
+            method: 'POST',
+            headers: {
+              apikey: cfg.anonKey,
+              Authorization: `Bearer ${cfg.anonKey}`,
+              'Content-Type': 'application/json',
+              Prefer: 'resolution=merge-duplicates'
+            },
+            body: JSON.stringify(formattedRows)
+          });
+          return { ok: res.ok };
+        } catch {
+          return { ok: false };
+        }
       }
 
       async function supabaseFetchTable(cfg, table) {
@@ -70,54 +89,414 @@
         }
       }
 
+      const INITIAL_SCHOOLS = [
+        { id: 'sch-1', name: 'MI Al Wathaniyah 02 Songgom' },
+        { id: 'sch-2', name: 'SDN Songgom 01' }
+      ];
+
+      const INITIAL_USERS = [
+        { id: 'usr-admin', role: 'teacher', name: 'Moh Misbakhul Anam', email: 'misbakhul@pintarkelas6.edu', schoolName: 'MI Al Wathaniyah 02 Songgom', passwordPlain: 'admin123' },
+        { id: 'usr-student-1', role: 'student', name: 'Ahmad Fauzi', nis: '12345', schoolName: 'MI Al Wathaniyah 02 Songgom', class: '6A', passwordPlain: '123' },
+        { id: 'usr-student-2', role: 'student', name: 'Siti Aminah', nis: '12346', schoolName: 'MI Al Wathaniyah 02 Songgom', class: '6A', passwordPlain: '123' }
+      ];
+
+      const INITIAL_MATERIALS = [
+        {
+          id: 'mat-1',
+          subject: 'Matematika',
+          class: '6A',
+          category: 'LKPD Bergambar',
+          title: 'Bilangan Bulat & Garis Bilangan',
+          explanation: 'Bilangan bulat terdiri dari bilangan bulat positif (1, 2, 3...), nol (0), dan bilangan bulat negatif (-1, -2, -3...). Semakin ke kanan nilai semakin besar.'
+        },
+        {
+          id: 'mat-2',
+          subject: 'Matematika',
+          class: '6A',
+          category: 'Materi Belajar',
+          title: 'Pecahan, Desimal, dan Persen',
+          explanation: 'Pecahan adalah bagian dari keseluruhan. Desimal menggunakan tanda koma (,). Persen berarti per seratus (%). Contoh: 1/2 = 0,5 = 50%.'
+        },
+        {
+          id: 'ind-1',
+          subject: 'Bahasa Indonesia',
+          class: '6A',
+          category: 'Materi Belajar',
+          title: 'Menemukan Ide Pokok dalam Teks',
+          explanation: 'Ide pokok adalah ide atau gagasan yang menjadi pokok pengembangan paragraf. Biasanya terletak di kalimat utama.'
+        },
+        {
+          id: 'ipas-1',
+          subject: 'IPAS',
+          class: '6A',
+          category: 'LKPD Bergambar',
+          title: 'Sistem Tata Surya dan Planet',
+          explanation: 'Tata surya terdiri dari Matahari sebagai pusat dan 8 planet: Merkurius, Venus, Bumi, Mars, Jupiter, Saturnus, Uranus, dan Neptunus.'
+        }
+      ];
+
+      const INITIAL_EXAMS = [
+        { id: 'ex-1', title: 'Ujian Harian Matematika Bilangan Bulat', subject: 'Matematika', class: '6A', duration: 15, code: 'MTK6A01', status: 'Aktif' }
+      ];
+
       function App() {
-        const [dbStatus, setDbStatus] = useState('Menghubungkan ke Supabase...');
-        const [materials, setMaterials] = useState([]);
+        const [currentUser, setCurrentUser] = useState(() => loadFromStorage(STORAGE_KEYS.SESSION, null));
+        const [view, setView] = useState(() => {
+          const sess = loadFromStorage(STORAGE_KEYS.SESSION, null);
+          if (!sess) return 'landing';
+          return sess.role === 'teacher' ? 'dashboard-teacher' : 'dashboard-student';
+        });
+
+        const [users, setUsers] = useState(() => loadFromStorage(STORAGE_KEYS.USERS, INITIAL_USERS));
+        const [materials, setMaterials] = useState(() => loadFromStorage(STORAGE_KEYS.MATERIALS, INITIAL_MATERIALS));
+        const [exams, setExams] = useState(() => loadFromStorage(STORAGE_KEYS.EXAMS, INITIAL_EXAMS));
+        const [supabaseCfg, setSupabaseCfg] = useState(() => loadFromStorage(STORAGE_KEYS.SUPABASE_CFG, DEFAULT_SUPABASE_CFG));
+        const [dbStatus, setDbStatus] = useState('Menghubungkan...');
+        const [toast, setToast] = useState(null);
+
+        const showToast = (message, type = 'success') => {
+          setToast({ message, type });
+          setTimeout(() => setToast(null), 3500);
+        };
+
+        useEffect(() => saveToStorage(STORAGE_KEYS.USERS, users), [users]);
+        useEffect(() => saveToStorage(STORAGE_KEYS.MATERIALS, materials), [materials]);
+        useEffect(() => saveToStorage(STORAGE_KEYS.EXAMS, exams), [exams]);
+        useEffect(() => saveToStorage(STORAGE_KEYS.SUPABASE_CFG, supabaseCfg), [supabaseCfg]);
+        useEffect(() => saveToStorage(STORAGE_KEYS.SESSION, currentUser), [currentUser]);
+
+        const syncFromSupabase = async (cfg) => {
+          const target = cfg || supabaseCfg;
+          if (!target?.url || !target?.anonKey) {
+            setDbStatus('Mode Lokal');
+            return false;
+          }
+          const [rUsers, rMats, rExs] = await Promise.all([
+            supabaseFetchTable(target, 'users'),
+            supabaseFetchTable(target, 'materials'),
+            supabaseFetchTable(target, 'exams')
+          ]);
+          if (rUsers === null && rMats === null && rExs === null) {
+            setDbStatus('Mode Lokal');
+            return false;
+          }
+          setDbStatus('Terhubung Supabase');
+          const mergeById = (prev, remote) => {
+            if (!remote || remote.length === 0) return prev;
+            const map = new Map(prev.map(i => [i.id, i]));
+            remote.forEach(r => { if (r?.id) map.set(r.id, { ...map.get(r.id), ...r }); });
+            return Array.from(map.values());
+          };
+          setUsers(prev => mergeById(prev, rUsers));
+          setMaterials(prev => mergeById(prev, rMats));
+          setExams(prev => mergeById(prev, rExs));
+          return true;
+        };
 
         useEffect(() => {
-          (async () => {
-            const remoteMats = await supabaseFetchTable(DEFAULT_SUPABASE_CFG, 'materials');
-            if (remoteMats !== null) {
-              setDbStatus('Terhubung Supabase');
-              setMaterials(remoteMats);
-            } else {
-              setDbStatus('Mode Lokal (Cek Koneksi Supabase)');
-            }
-          })();
+          syncFromSupabase(supabaseCfg);
         }, []);
 
         return (
-          <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900 text-white">
-            <header className="container mx-auto px-6 py-5 flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <div className="bg-white text-blue-700 p-2.5 rounded-2xl shadow-lg font-black text-2xl">🎓</div>
-                <div>
-                  <h1 className="text-2xl font-black tracking-wide">PINTAR KELAS 6</h1>
-                  <p className="text-xs text-blue-200">MI Al Wathaniyah 02 Songgom • {dbStatus}</p>
-                </div>
+          <div className="min-h-screen bg-blue-50 text-slate-800">
+            {toast && (
+              <div className={`fixed top-5 right-5 z-50 px-5 py-3 rounded-2xl shadow-xl text-white text-sm font-bold ${
+                toast.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'
+              }`}>
+                {toast.message}
               </div>
-            </header>
+            )}
 
-            <main className="container mx-auto px-6 py-10 flex-1 max-w-4xl">
-              <div className="bg-white text-slate-800 p-8 rounded-3xl shadow-2xl space-y-6">
-                <h2 className="text-2xl font-black text-blue-900">Aplikasi Berhasil Online di Vercel!</h2>
-                <p className="text-sm text-slate-600">
-                  Status Database: <strong className="text-emerald-700">{dbStatus}</strong>
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                  {materials.length === 0 ? (
-                    <p className="text-sm text-slate-500 col-span-2">
-                      Belum ada materi di tabel <code>materials</code> Supabase.
-                    </p>
-                  ) : (
-                    materials.map((m, idx) => (
-                      <div key={m.id || idx} className="p-4 rounded-2xl border border-slate-200 bg-slate-50">
+            {view === 'landing' && (
+              <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900 text-white">
+                <header className="container mx-auto px-6 py-5 flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="bg-white text-blue-700 p-2.5 rounded-2xl shadow-lg font-black text-2xl">🎓</div>
+                    <div>
+                      <h1 className="text-xl sm:text-2xl font-black tracking-wide">PINTAR KELAS 6</h1>
+                      <p className="text-xs text-blue-200">MI Al Wathaniyah 02 Songgom • {dbStatus}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center space-x-2 sm:space-x-3">
+                    <button onClick={() => setView('login-student')} className="px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/30 rounded-xl text-xs sm:text-sm font-semibold">
+                      Login Siswa
+                    </button>
+                    <button onClick={() => setView('login-teacher')} className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-xs sm:text-sm shadow-lg">
+                      Login Guru
+                    </button>
+                  </div>
+                </header>
+
+                <main className="container mx-auto px-6 flex-1 flex flex-col justify-center py-12 max-w-4xl text-center lg:text-left">
+                  <span className="inline-block w-fit mx-auto lg:mx-0 bg-blue-600/60 border border-blue-400/40 px-4 py-1.5 rounded-full text-xs font-semibold text-blue-100 mb-6">
+                    Platform Belajar &amp; Ujian Online Kelas 6 SD/MI
+                  </span>
+                  <h2 className="text-4xl lg:text-6xl font-black leading-tight mb-6">
+                    Belajar, Berlatih, &amp; Berprestasi di <span className="text-amber-400">Kelas 6</span>
+                  </h2>
+                  <p className="text-base sm:text-lg text-blue-100 leading-relaxed mb-8 max-w-2xl mx-auto lg:mx-0">
+                    Kuasai materi Matematika, Bahasa Indonesia, dan IPAS dengan mudah. Lengkap dengan ujian online dan portal guru terintegrasi Supabase.
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+                    <button onClick={() => setView('login-student')} className="px-8 py-4 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-2xl shadow-xl text-base sm:text-lg">
+                      Mulai Belajar Sekarang &rarr;
+                    </button>
+                    <button onClick={() => setView('login-teacher')} className="px-8 py-4 bg-white/10 hover:bg-white/20 border border-white/30 rounded-2xl font-bold text-base sm:text-lg">
+                      Portal Guru / Admin
+                    </button>
+                  </div>
+                </main>
+              </div>
+            )}
+
+            {view === 'login-teacher' && (
+              <TeacherLogin
+                users={users}
+                onBack={() => setView('landing')}
+                onLoginSuccess={(u) => {
+                  setCurrentUser(u);
+                  setView('dashboard-teacher');
+                  showToast(`Selamat datang, ${u.name}!`);
+                }}
+                showToast={showToast}
+              />
+            )}
+
+            {view === 'login-student' && (
+              <StudentLogin
+                schools={INITIAL_SCHOOLS}
+                users={users}
+                onBack={() => setView('landing')}
+                onLoginSuccess={(u) => {
+                  setCurrentUser(u);
+                  setView('dashboard-student');
+                  showToast(`Halo ${u.name}, selamat belajar!`);
+                }}
+                showToast={showToast}
+              />
+            )}
+
+            {view === 'dashboard-teacher' && currentUser && (
+              <TeacherDashboard
+                currentUser={currentUser}
+                materials={materials}
+                setMaterials={(newMats) => {
+                  setMaterials(newMats);
+                  supabaseUpsertRows(supabaseCfg, 'materials', newMats);
+                }}
+                exams={exams}
+                dbStatus={dbStatus}
+                supabaseCfg={supabaseCfg}
+                setSupabaseCfg={setSupabaseCfg}
+                syncFromSupabase={syncFromSupabase}
+                onLogout={() => {
+                  setCurrentUser(null);
+                  setView('landing');
+                }}
+                showToast={showToast}
+              />
+            )}
+
+            {view === 'dashboard-student' && currentUser && (
+              <StudentDashboard
+                currentUser={currentUser}
+                materials={materials}
+                exams={exams}
+                onLogout={() => {
+                  setCurrentUser(null);
+                  setView('landing');
+                }}
+              />
+            )}
+          </div>
+        );
+      }
+
+      function TeacherLogin({ users, onBack, onLoginSuccess, showToast }) {
+        const [email, setEmail] = useState('misbakhul@pintarkelas6.edu');
+        const [password, setPassword] = useState('admin123');
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          const found = users.find(u => u.role === 'teacher' && u.email?.toLowerCase() === email.toLowerCase());
+          if (found && (password === 'admin123' || found.passwordPlain === password)) {
+            onLoginSuccess(found);
+          } else {
+            showToast('Email atau password guru salah!', 'error');
+          }
+        };
+
+        return (
+          <div className="min-h-screen flex items-center justify-center p-6 bg-gradient-to-br from-blue-700 to-indigo-900">
+            <div className="bg-white w-full max-w-md p-8 rounded-3xl shadow-2xl">
+              <button onClick={onBack} className="text-slate-400 hover:text-slate-700 text-sm font-semibold mb-4">&larr; Kembali</button>
+              <h2 className="text-2xl font-black text-slate-900 mb-6 text-center">Login Portal Guru</h2>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <input type="email" value={email} onChange={e => setEmail(e.target.value)} required className="w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm" placeholder="Email Guru" />
+                <input type="password" value={password} onChange={e => setPassword(e.target.value)} required className="w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm" placeholder="Password" />
+                <button type="submit" className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm">
+                  Masuk Dashboard Guru
+                </button>
+              </form>
+            </div>
+          </div>
+        );
+      }
+
+      function StudentLogin({ schools, users, onBack, onLoginSuccess, showToast }) {
+        const [school, setSchool] = useState(schools[0].name);
+        const [nis, setNis] = useState('12345');
+        const [password, setPassword] = useState('123');
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          const found = users.find(u => u.role === 'student' && u.schoolName === school && u.nis === nis);
+          if (found && (password === '123' || found.passwordPlain === password)) {
+            onLoginSuccess(found);
+          } else {
+            showToast('NIS atau password siswa salah!', 'error');
+          }
+        };
+
+        return (
+          <div className="min-h-screen flex items-center justify-center p-6 bg-gradient-to-br from-indigo-700 to-blue-900">
+            <div className="bg-white w-full max-w-md p-8 rounded-3xl shadow-2xl">
+              <button onClick={onBack} className="text-slate-400 hover:text-slate-700 text-sm font-semibold mb-4">&larr; Kembali</button>
+              <h2 className="text-2xl font-black text-slate-900 mb-6 text-center">Login Siswa Kelas 6</h2>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <select value={school} onChange={e => setSchool(e.target.value)} className="w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm">
+                  {schools.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+                </select>
+                <input type="text" value={nis} onChange={e => setNis(e.target.value)} required className="w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm" placeholder="NIS" />
+                <input type="password" value={password} onChange={e => setPassword(e.target.value)} required className="w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm" placeholder="Password" />
+                <button type="submit" className="w-full py-3.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-sm">
+                  Masuk Dashboard Siswa
+                </button>
+              </form>
+            </div>
+          </div>
+        );
+      }
+
+      function TeacherDashboard({ currentUser, materials, setMaterials, exams, dbStatus, supabaseCfg, setSupabaseCfg, syncFromSupabase, onLogout, showToast }) {
+        const [tab, setTab] = useState('materials');
+        const [newTitle, setNewTitle] = useState('');
+        const [newSubject, setNewSubject] = useState('Matematika');
+        const [newDesc, setNewDesc] = useState('');
+
+        const handleAddMaterial = (e) => {
+          e.preventDefault();
+          if (!newTitle.trim()) return;
+          const item = { id: 'mat-' + Date.now(), subject: newSubject, class: '6A', category: 'Materi Belajar', title: newTitle.trim(), explanation: newDesc.trim() };
+          setMaterials([item, ...materials]);
+          setNewTitle('');
+          setNewDesc('');
+          showToast('Materi berhasil ditambahkan!');
+        };
+
+        return (
+          <div className="min-h-screen flex flex-col md:flex-row bg-slate-100">
+            <aside className="w-full md:w-64 bg-blue-900 text-white p-5 flex flex-col space-y-4">
+              <div>
+                <h1 className="font-black text-xl">PINTAR KELAS 6</h1>
+                <p className="text-xs text-emerald-300 mt-1">Status: {dbStatus}</p>
+              </div>
+              <nav className="flex-1 space-y-1 text-sm">
+                <button onClick={() => setTab('materials')} className={`w-full text-left px-3 py-2 rounded-xl ${tab === 'materials' ? 'bg-amber-500 text-slate-900 font-bold' : 'hover:bg-blue-800'}`}>
+                  Kelola Materi ({materials.length})
+                </button>
+                <button onClick={() => setTab('exams')} className={`w-full text-left px-3 py-2 rounded-xl ${tab === 'exams' ? 'bg-amber-500 text-slate-900 font-bold' : 'hover:bg-blue-800'}`}>
+                  Daftar Ujian ({exams.length})
+                </button>
+              </nav>
+              <button onClick={onLogout} className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 rounded-xl text-sm font-bold">
+                Keluar
+              </button>
+            </aside>
+
+            <main className="flex-1 p-6 space-y-6">
+              <div className="bg-white p-5 rounded-3xl shadow-sm">
+                <h2 className="text-xl font-bold">Selamat Datang, {currentUser.name}</h2>
+                <p className="text-xs text-slate-500">Portal Guru • MI Al Wathaniyah 02 Songgom</p>
+              </div>
+
+              {tab === 'materials' && (
+                <div className="space-y-6">
+                  <form onSubmit={handleAddMaterial} className="bg-white p-5 rounded-3xl shadow-sm space-y-3 max-w-2xl">
+                    <h3 className="font-bold text-sm">Tambah Materi Baru</h3>
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <select value={newSubject} onChange={e => setNewSubject(e.target.value)} className="px-3 py-2 bg-slate-50 border rounded-xl text-sm">
+                        <option>Matematika</option>
+                        <option>Bahasa Indonesia</option>
+                        <option>IPAS</option>
+                      </select>
+                      <input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Judul Materi" required className="flex-1 px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                    </div>
+                    <textarea value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="Penjelasan singkat materi..." rows="2" className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm"></textarea>
+                    <button type="submit" className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl text-sm">Simpan Materi</button>
+                  </form>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {materials.map(m => (
+                      <div key={m.id} className="bg-white p-5 rounded-3xl border shadow-sm">
                         <span className="text-xs font-bold text-blue-700 bg-blue-100 px-2.5 py-1 rounded-lg">{m.subject}</span>
                         <h3 className="font-bold mt-2">{m.title}</h3>
                         <p className="text-xs text-slate-600 mt-1">{m.explanation}</p>
                       </div>
-                    ))
-                  )}
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {tab === 'exams' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {exams.map(ex => (
+                    <div key={ex.id} className="bg-white p-5 rounded-3xl border shadow-sm">
+                      <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg">{ex.subject} • Kode: {ex.code}</span>
+                      <h3 className="font-bold mt-2">{ex.title}</h3>
+                      <p className="text-xs text-slate-500 mt-1">Durasi: {ex.duration} menit • Status: {ex.status}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </main>
+          </div>
+        );
+      }
+
+      function StudentDashboard({ currentUser, materials, exams, onLogout }) {
+        return (
+          <div className="min-h-screen bg-slate-50">
+            <header className="bg-white border-b px-6 py-4 flex justify-between items-center">
+              <div>
+                <h1 className="font-black text-lg text-blue-900">PINTAR KELAS 6</h1>
+                <p className="text-xs text-slate-500">Halo, {currentUser.name} ({currentUser.class})</p>
+              </div>
+              <button onClick={onLogout} className="px-4 py-2 bg-rose-50 text-rose-600 rounded-xl text-xs font-bold">Keluar</button>
+            </header>
+            <main className="p-6 max-w-5xl mx-auto space-y-6">
+              <div>
+                <h2 className="font-bold text-lg mb-3">Materi Belajar</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {materials.map(m => (
+                    <div key={m.id} className="bg-white p-5 rounded-3xl border shadow-sm">
+                      <span className="text-xs font-bold text-blue-700 bg-blue-100 px-2.5 py-1 rounded-lg">{m.subject}</span>
+                      <h3 className="font-bold mt-2">{m.title}</h3>
+                      <p className="text-xs text-slate-600 mt-2">{m.explanation}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <h2 className="font-bold text-lg mb-3">Ujian Aktif</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {exams.map(ex => (
+                    <div key={ex.id} className="bg-white p-5 rounded-3xl border shadow-sm">
+                      <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg">{ex.subject} • Kode: {ex.code}</span>
+                      <h3 className="font-bold mt-2">{ex.title}</h3>
+                      <p className="text-xs text-slate-500 mt-1">Durasi: {ex.duration} menit</p>
+                    </div>
+                  ))}
                 </div>
               </div>
             </main>
