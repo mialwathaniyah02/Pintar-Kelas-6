@@ -28,7 +28,7 @@
         MATERIALS: 'pintar_k6_materials_v2',
         QUESTIONS: 'pintar_k6_questions_v2',
         EXAMS: 'pintar_k6_exams_v2',
-        ATTEMPTS: 'pintar_k6_attempts_v2',
+        ATTEMPTS: 'pintar_k6_student_attempts_v2',
         SUPABASE_CFG: 'pintar_k6_supabase_cfg_v2',
         SESSION: 'pintar_k6_session_v2'
       };
@@ -106,8 +106,8 @@
           subject: 'Matematika',
           class: '6A',
           category: 'LKPD Bergambar',
-          title: 'Bilangan Bulat & Garis Bilangan',
-          explanation: 'Bilangan bulat terdiri dari bilangan bulat positif (1, 2, 3...), nol (0), dan bilangan bulat negatif (-1, -2, -3...). Semakin ke kanan nilai semakin besar.'
+          title: 'Bilangan Bulat',
+          explanation: 'Bilangan bulat terdiri dari bilangan bulat positif (1, 2, 3...), nol (0), dan bilangan bulat negatif (-1, -2, -3...). Pada garis bilangan, semakin ke kanan nilai semakin besar.'
         },
         {
           id: 'mat-2',
@@ -139,6 +139,43 @@
         { id: 'ex-1', title: 'Ujian Harian Matematika Bilangan Bulat', subject: 'Matematika', class: '6A', duration: 15, code: 'MTK6A01', status: 'Aktif' }
       ];
 
+      const INITIAL_QUESTIONS = [
+        {
+          id: 'q-1',
+          subject: 'Matematika',
+          question: 'Hasil dari -12 + 18 - (-5) adalah ...',
+          options: ['11', '25', '1', '15'],
+          answer: 'A',
+          explanation: '-12 + 18 = 6, lalu 6 - (-5) = 6 + 5 = 11.'
+        },
+        {
+          id: 'q-2',
+          subject: 'Matematika',
+          question: 'Bentuk persen dari 3/5 adalah ...',
+          options: ['30%', '50%', '60%', '75%'],
+          answer: 'C',
+          explanation: '3/5 × 100% = 60%.'
+        },
+        {
+          id: 'q-3',
+          subject: 'Bahasa Indonesia',
+          question: 'Ide pokok paragraf biasanya terdapat pada ...',
+          options: ['Kalimat penjelas', 'Kalimat utama', 'Kesimpulan teks', 'Judul bacaan'],
+          answer: 'B',
+          explanation: 'Ide pokok adalah inti pembahasan yang dikembangkan oleh kalimat utama.'
+        }
+      ];
+
+      function getYouTubeEmbedUrl(url) {
+        if (!url) return '';
+        try {
+          const match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/);
+          return match ? `https://www.youtube.com/embed/${match[1]}` : '';
+        } catch {
+          return '';
+        }
+      }
+
       function App() {
         const [currentUser, setCurrentUser] = useState(() => loadFromStorage(STORAGE_KEYS.SESSION, null));
         const [view, setView] = useState(() => {
@@ -149,6 +186,7 @@
 
         const [users, setUsers] = useState(() => loadFromStorage(STORAGE_KEYS.USERS, INITIAL_USERS));
         const [materials, setMaterials] = useState(() => loadFromStorage(STORAGE_KEYS.MATERIALS, INITIAL_MATERIALS));
+        const [questions, setQuestions] = useState(() => loadFromStorage(STORAGE_KEYS.QUESTIONS, INITIAL_QUESTIONS));
         const [exams, setExams] = useState(() => loadFromStorage(STORAGE_KEYS.EXAMS, INITIAL_EXAMS));
         const [supabaseCfg, setSupabaseCfg] = useState(() => loadFromStorage(STORAGE_KEYS.SUPABASE_CFG, DEFAULT_SUPABASE_CFG));
         const [dbStatus, setDbStatus] = useState('Menghubungkan...');
@@ -161,6 +199,7 @@
 
         useEffect(() => saveToStorage(STORAGE_KEYS.USERS, users), [users]);
         useEffect(() => saveToStorage(STORAGE_KEYS.MATERIALS, materials), [materials]);
+        useEffect(() => saveToStorage(STORAGE_KEYS.QUESTIONS, questions), [questions]);
         useEffect(() => saveToStorage(STORAGE_KEYS.EXAMS, exams), [exams]);
         useEffect(() => saveToStorage(STORAGE_KEYS.SUPABASE_CFG, supabaseCfg), [supabaseCfg]);
         useEffect(() => saveToStorage(STORAGE_KEYS.SESSION, currentUser), [currentUser]);
@@ -171,12 +210,13 @@
             setDbStatus('Mode Lokal');
             return false;
           }
-          const [rUsers, rMats, rExs] = await Promise.all([
+          const [rUsers, rMats, rQs, rExs] = await Promise.all([
             supabaseFetchTable(target, 'users'),
             supabaseFetchTable(target, 'materials'),
+            supabaseFetchTable(target, 'questions'),
             supabaseFetchTable(target, 'exams')
           ]);
-          if (rUsers === null && rMats === null && rExs === null) {
+          if (rUsers === null && rMats === null && rQs === null && rExs === null) {
             setDbStatus('Mode Lokal');
             return false;
           }
@@ -189,6 +229,7 @@
           };
           setUsers(prev => mergeById(prev, rUsers));
           setMaterials(prev => mergeById(prev, rMats));
+          setQuestions(prev => mergeById(prev, rQs));
           setExams(prev => mergeById(prev, rExs));
           return true;
         };
@@ -208,44 +249,48 @@
             )}
 
             {view === 'landing' && (
-              <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900 text-white">
-                <header className="container mx-auto px-6 py-5 flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="bg-white text-blue-700 p-2.5 rounded-2xl shadow-lg font-black text-2xl">🎓</div>
-                    <div>
-                      <h1 className="text-xl sm:text-2xl font-black tracking-wide">PINTAR KELAS 6</h1>
-                      <p className="text-xs text-blue-200">MI Al Wathaniyah 02 Songgom • {dbStatus}</p>
+              <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+                <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+                  <div className="container mx-auto px-6 py-4 flex items-center justify-between gap-4">
+                    <div className="flex items-center space-x-3">
+                      <div className="bg-amber-400 text-white w-10 h-10 rounded-2xl shadow-sm flex items-center justify-center text-xl">🎒</div>
+                      <div>
+                        <h1 className="text-lg sm:text-xl font-black tracking-wide text-blue-900">PINTAR KELAS 6</h1>
+                        <p className="text-[11px] text-slate-500">MI Al Wathaniyah 02 Songgom • {dbStatus}</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center space-x-2 sm:space-x-3">
-                    <button onClick={() => setView('login-student')} className="px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/30 rounded-xl text-xs sm:text-sm font-semibold">
-                      Login Siswa
-                    </button>
-                    <button onClick={() => setView('login-teacher')} className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-xs sm:text-sm shadow-lg">
-                      Login Guru
-                    </button>
+                    <div className="flex items-center space-x-2">
+                      <button onClick={() => setView('login-student')} className="px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold">
+                        Login Siswa
+                      </button>
+                      <button onClick={() => setView('login-teacher')} className="px-4 py-2 bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold rounded-xl text-xs shadow-sm">
+                        Login Guru
+                      </button>
+                    </div>
                   </div>
                 </header>
 
-                <main className="container mx-auto px-6 flex-1 flex flex-col justify-center py-12 max-w-4xl text-center lg:text-left">
-                  <span className="inline-block w-fit mx-auto lg:mx-0 bg-blue-600/60 border border-blue-400/40 px-4 py-1.5 rounded-full text-xs font-semibold text-blue-100 mb-6">
-                    Platform Belajar &amp; Ujian Online Kelas 6 SD/MI
-                  </span>
-                  <h2 className="text-4xl lg:text-6xl font-black leading-tight mb-6">
-                    Belajar, Berlatih, &amp; Berprestasi di <span className="text-amber-400">Kelas 6</span>
-                  </h2>
-                  <p className="text-base sm:text-lg text-blue-100 leading-relaxed mb-8 max-w-2xl mx-auto lg:mx-0">
-                    Kuasai materi Matematika, Bahasa Indonesia, dan IPAS dengan mudah. Lengkap dengan ujian online dan portal guru terintegrasi Supabase.
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-                    <button onClick={() => setView('login-student')} className="px-8 py-4 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-2xl shadow-xl text-base sm:text-lg">
-                      Mulai Belajar Sekarang &rarr;
-                    </button>
-                    <button onClick={() => setView('login-teacher')} className="px-8 py-4 bg-white/10 hover:bg-white/20 border border-white/30 rounded-2xl font-bold text-base sm:text-lg">
-                      Portal Guru / Admin
-                    </button>
+                <section className="bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900 text-white py-16 sm:py-24 px-6 flex-1 flex items-center">
+                  <div className="container mx-auto max-w-4xl text-center space-y-6">
+                    <span className="inline-block bg-white/15 border border-white/25 px-4 py-1.5 rounded-full text-xs font-semibold text-blue-100">
+                      Platform Pendidikan Digital Kelas 6 SD/MI
+                    </span>
+                    <h2 className="text-3xl sm:text-5xl font-black leading-tight">
+                      Belajar, Berlatih, &amp; Berprestasi di <span className="text-amber-400">Kelas 6</span>
+                    </h2>
+                    <p className="text-sm sm:text-lg text-blue-100 leading-relaxed max-w-2xl mx-auto">
+                      Akses materi belajar, LKPD bergambar, video pembelajaran, latihan soal, hingga ujian online berkode unik yang terhubung langsung dengan guru.
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+                      <button onClick={() => setView('login-student')} className="px-8 py-4 bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold rounded-2xl shadow-xl text-sm sm:text-base">
+                        Masuk Sebagai Siswa &rarr;
+                      </button>
+                      <button onClick={() => setView('login-teacher')} className="px-8 py-4 bg-white/10 hover:bg-white/20 border border-white/30 rounded-2xl font-bold text-sm sm:text-base">
+                        Portal Guru / Admin
+                      </button>
+                    </div>
                   </div>
-                </main>
+                </section>
               </div>
             )}
 
@@ -279,15 +324,28 @@
             {view === 'dashboard-teacher' && currentUser && (
               <TeacherDashboard
                 currentUser={currentUser}
+                setCurrentUser={setCurrentUser}
+                users={users}
+                setUsers={(newUsers) => {
+                  setUsers(newUsers);
+                  supabaseUpsertRows(supabaseCfg, 'users', newUsers);
+                }}
                 materials={materials}
                 setMaterials={(newMats) => {
                   setMaterials(newMats);
                   supabaseUpsertRows(supabaseCfg, 'materials', newMats);
                 }}
+                questions={questions}
+                setQuestions={(newQs) => {
+                  setQuestions(newQs);
+                  supabaseUpsertRows(supabaseCfg, 'questions', newQs);
+                }}
                 exams={exams}
+                setExams={(newExs) => {
+                  setExams(newExs);
+                  supabaseUpsertRows(supabaseCfg, 'exams', newExs);
+                }}
                 dbStatus={dbStatus}
-                supabaseCfg={supabaseCfg}
-                setSupabaseCfg={setSupabaseCfg}
                 syncFromSupabase={syncFromSupabase}
                 onLogout={() => {
                   setCurrentUser(null);
@@ -301,6 +359,7 @@
               <StudentDashboard
                 currentUser={currentUser}
                 materials={materials}
+                questions={questions}
                 exams={exams}
                 onLogout={() => {
                   setCurrentUser(null);
@@ -369,7 +428,7 @@
                 </select>
                 <input type="text" value={nis} onChange={e => setNis(e.target.value)} required className="w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm" placeholder="NIS" />
                 <input type="password" value={password} onChange={e => setPassword(e.target.value)} required className="w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm" placeholder="Password" />
-                <button type="submit" className="w-full py-3.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-sm">
+                <button type="submit" className="w-full py-3.5 bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold rounded-xl text-sm">
                   Masuk Dashboard Siswa
                 </button>
               </form>
@@ -378,70 +437,423 @@
         );
       }
 
-      function TeacherDashboard({ currentUser, materials, setMaterials, exams, dbStatus, supabaseCfg, setSupabaseCfg, syncFromSupabase, onLogout, showToast }) {
-        const [tab, setTab] = useState('materials');
-        const [newTitle, setNewTitle] = useState('');
-        const [newSubject, setNewSubject] = useState('Matematika');
-        const [newDesc, setNewDesc] = useState('');
+      function TeacherDashboard({ currentUser, setCurrentUser, users, setUsers, materials, setMaterials, questions, setQuestions, exams, setExams, dbStatus, syncFromSupabase, onLogout, showToast }) {
+        const [tab, setTab] = useState('dashboard');
+        const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-        const handleAddMaterial = (e) => {
-          e.preventDefault();
-          if (!newTitle.trim()) return;
-          const item = { id: 'mat-' + Date.now(), subject: newSubject, class: '6A', category: 'Materi Belajar', title: newTitle.trim(), explanation: newDesc.trim() };
-          setMaterials([item, ...materials]);
+        const [editingMatId, setEditingMatId] = useState(null);
+        const [newSubject, setNewSubject] = useState('Matematika');
+        const [newCategory, setNewCategory] = useState('LKPD Bergambar');
+        const [newTitle, setNewTitle] = useState('');
+        const [newDesc, setNewDesc] = useState('');
+        const [newImageUrl, setNewImageUrl] = useState('');
+        const [newVideoUrl, setNewVideoUrl] = useState('');
+
+        const [editingQId, setEditingQId] = useState(null);
+        const [qSubject, setQSubject] = useState('Matematika');
+        const [qText, setQText] = useState('');
+        const [qOptA, setQOptA] = useState('');
+        const [qOptB, setQOptB] = useState('');
+        const [qOptC, setQOptC] = useState('');
+        const [qOptD, setQOptD] = useState('');
+        const [qAnswer, setQAnswer] = useState('A');
+        const [qExplain, setQExplain] = useState('');
+
+        const [stuName, setStuName] = useState('');
+        const [stuNis, setStuNis] = useState('');
+        const [stuClass, setStuClass] = useState('6A');
+        const [sheetUrl, setSheetUrl] = useState('');
+        const [isImportingSheet, setIsImportingSheet] = useState(false);
+
+        const [oldPass, setOldPass] = useState('');
+        const [newPass, setNewPass] = useState('');
+        const [confirmPass, setConfirmPass] = useState('');
+
+        const students = users.filter(u => u.role === 'student');
+
+        const resetMatForm = () => {
+          setEditingMatId(null);
           setNewTitle('');
           setNewDesc('');
-          showToast('Materi berhasil ditambahkan!');
+          setNewImageUrl('');
+          setNewVideoUrl('');
         };
 
+        const handleImageUpload = (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => setNewImageUrl(String(reader.result || ''));
+          reader.readAsDataURL(file);
+        };
+
+        const handleSaveMaterial = (e) => {
+          e.preventDefault();
+          if (!newTitle.trim()) return;
+          if (editingMatId) {
+            setMaterials(materials.map(m => m.id === editingMatId ? {
+              ...m, subject: newSubject, category: newCategory, title: newTitle.trim(), explanation: newDesc.trim(), imageUrl: newImageUrl.trim(), videoUrl: newVideoUrl.trim()
+            } : m));
+            showToast('Materi berhasil diperbarui!');
+          } else {
+            const item = {
+              id: 'mat-' + Date.now(), subject: newSubject, class: '6A', category: newCategory,
+              title: newTitle.trim(), explanation: newDesc.trim(), imageUrl: newImageUrl.trim(), videoUrl: newVideoUrl.trim()
+            };
+            setMaterials([item, ...materials]);
+            showToast('Materi berhasil ditambahkan!');
+          }
+          resetMatForm();
+        };
+
+        const handleEditMaterial = (m) => {
+          setEditingMatId(m.id);
+          setNewSubject(m.subject || 'Matematika');
+          setNewCategory(m.category || 'LKPD Bergambar');
+          setNewTitle(m.title || '');
+          setNewDesc(m.explanation || '');
+          setNewImageUrl(m.imageUrl || '');
+          setNewVideoUrl(m.videoUrl || '');
+        };
+
+        const handleDeleteMaterial = (id) => {
+          setMaterials(materials.filter(m => m.id !== id));
+          showToast('Materi dihapus.');
+        };
+
+        const resetQForm = () => {
+          setEditingQId(null);
+          setQText(''); setQOptA(''); setQOptB(''); setQOptC(''); setQOptD(''); setQAnswer('A'); setQExplain('');
+        };
+
+        const handleSaveQuestion = (e) => {
+          e.preventDefault();
+          if (!qText.trim()) return;
+          const payload = {
+            subject: qSubject, question: qText.trim(),
+            options: [qOptA.trim(), qOptB.trim(), qOptC.trim(), qOptD.trim()],
+            answer: qAnswer, explanation: qExplain.trim()
+          };
+          if (editingQId) {
+            setQuestions(questions.map(q => q.id === editingQId ? { ...q, ...payload } : q));
+            showToast('Soal berhasil diperbarui!');
+          } else {
+            setQuestions([{ id: 'q-' + Date.now(), ...payload }, ...questions]);
+            showToast('Soal baru ditambahkan!');
+          }
+          resetQForm();
+        };
+
+        const handleEditQuestion = (q) => {
+          setEditingQId(q.id);
+          setQSubject(q.subject || 'Matematika');
+          setQText(q.question || '');
+          setQOptA(q.options?.[0] || '');
+          setQOptB(q.options?.[1] || '');
+          setQOptC(q.options?.[2] || '');
+          setQOptD(q.options?.[3] || '');
+          setQAnswer(q.answer || 'A');
+          setQExplain(q.explanation || '');
+        };
+
+        const handleDeleteQuestion = (id) => {
+          setQuestions(questions.filter(q => q.id !== id));
+          showToast('Soal dihapus.');
+        };
+
+        const handleAddStudent = (e) => {
+          e.preventDefault();
+          if (!stuName.trim() || !stuNis.trim()) return;
+          const newStu = {
+            id: 'stu-' + Date.now(), role: 'student', name: stuName.trim(),
+            nis: stuNis.trim(), class: stuClass.trim() || '6A',
+            schoolName: currentUser.schoolName || 'MI Al Wathaniyah 02 Songgom', passwordPlain: '123'
+          };
+          setUsers([...users, newStu]);
+          setStuName(''); setStuNis('');
+          showToast('Siswa berhasil ditambahkan!');
+        };
+
+        const handleDeleteStudent = (id) => {
+          setUsers(users.filter(u => u.id !== id));
+          showToast('Data siswa dihapus.');
+        };
+
+        const handleImportGoogleSheet = async () => {
+          if (!sheetUrl.trim()) return;
+          setIsImportingSheet(true);
+          try {
+            let csvUrl = sheetUrl.trim();
+            const match = csvUrl.match(/\/d\/([a-zA-Z0-9-_]+)/);
+            if (match && !csvUrl.includes('output=csv') && !csvUrl.includes('format=csv')) {
+              csvUrl = `https://docs.google.com/spreadsheets/d/${match[1]}/export?format=csv`;
+            }
+            const res = await fetch(csvUrl);
+            if (!res.ok) throw new Error('Gagal');
+            const text = await res.text();
+            const lines = text.split(/\r?\n/).filter(l => l.trim());
+            const imported = [];
+            lines.slice(1).forEach((line, idx) => {
+              const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
+              if (cols[0] && cols[1]) {
+                imported.push({
+                  id: 'stu-gs-' + Date.now() + '-' + idx, role: 'student',
+                  name: cols[0], nis: cols[1], class: cols[2] || '6A',
+                  passwordPlain: cols[3] || '123',
+                  schoolName: currentUser.schoolName || 'MI Al Wathaniyah 02 Songgom'
+                });
+              }
+            });
+            if (imported.length === 0) throw new Error('Kosong');
+            setUsers([...users, ...imported]);
+            showToast(`${imported.length} siswa berhasil diimpor dari Google Sheet!`);
+          } catch {
+            showToast('Gagal menarik data. Pastikan link Google Sheet sudah diset Publik / Anyone with the link.', 'error');
+          } finally {
+            setIsImportingSheet(false);
+          }
+        };
+
+        const handleExportStudentsCsv = () => {
+          const header = 'Nama,NIS,Kelas,Password\n';
+          const body = students.map(s => `"${s.name}","${s.nis}","${s.class || '6A'}","${s.passwordPlain || '123'}"`).join('\n');
+          const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = 'daftar_siswa_kelas_6.csv'; a.click();
+          URL.revokeObjectURL(url);
+        };
+
+        const handleChangePassword = (e) => {
+          e.preventDefault();
+          const currentPass = currentUser.passwordPlain || 'admin123';
+          if (oldPass !== currentPass) return showToast('Sandi lama salah!', 'error');
+          if (newPass.length < 4) return showToast('Sandi baru minimal 4 karakter!', 'error');
+          if (newPass !== confirmPass) return showToast('Konfirmasi sandi tidak cocok!', 'error');
+          const updated = { ...currentUser, passwordPlain: newPass };
+          setUsers(users.map(u => u.id === currentUser.id ? updated : u));
+          setCurrentUser(updated);
+          setOldPass(''); setNewPass(''); setConfirmPass('');
+          showToast('Sandi guru berhasil diperbarui!');
+        };
+
+        const menuItems = [
+          { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+          { id: 'students', label: 'Data Siswa', icon: '👥' },
+          { id: 'classes', label: 'Data Kelas', icon: '🏫' },
+          { id: 'subjects', label: 'Mata Pelajaran', icon: '📖' },
+          { id: 'materials', label: 'Materi Pembelajaran', icon: '📄' },
+          { id: 'questions', label: 'Bank Soal', icon: '❓' },
+          { id: 'exams', label: 'Buat & Kelola Ujian', icon: '🏅' },
+          { id: 'results', label: 'Hasil & Rekap Nilai', icon: '✅' },
+          { id: 'sheet', label: 'Google Spreadsheet', icon: '📑' },
+          { id: 'password', label: 'Pengaturan Akun', icon: '⚙️' }
+        ];
+
+        const activeMenuLabel = menuItems.find(m => m.id === tab)?.label || 'Dashboard';
+
         return (
-          <div className="min-h-screen flex flex-col md:flex-row bg-slate-100">
-            <aside className="w-full md:w-64 bg-blue-900 text-white p-5 flex flex-col space-y-4">
-              <div>
-                <h1 className="font-black text-xl">PINTAR KELAS 6</h1>
-                <p className="text-xs text-emerald-300 mt-1">Status: {dbStatus}</p>
+          <div className="min-h-screen flex flex-col md:flex-row bg-slate-100 relative">
+            <div className="md:hidden bg-[#1b3682] text-white px-4 py-3 flex items-center justify-between shadow-md sticky top-0 z-40">
+              <div className="flex items-center gap-2.5">
+                <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="px-2.5 py-1.5 rounded-lg bg-white/10 text-sm font-bold">☰</button>
+                <span className="font-black text-base tracking-wide">PINTAR KELAS 6</span>
               </div>
-              <nav className="flex-1 space-y-1 text-sm">
-                <button onClick={() => setTab('materials')} className={`w-full text-left px-3 py-2 rounded-xl ${tab === 'materials' ? 'bg-amber-500 text-slate-900 font-bold' : 'hover:bg-blue-800'}`}>
-                  Kelola Materi ({materials.length})
-                </button>
-                <button onClick={() => setTab('exams')} className={`w-full text-left px-3 py-2 rounded-xl ${tab === 'exams' ? 'bg-amber-500 text-slate-900 font-bold' : 'hover:bg-blue-800'}`}>
-                  Daftar Ujian ({exams.length})
-                </button>
+              <span className="text-[11px] text-amber-300 font-bold">{activeMenuLabel}</span>
+            </div>
+
+            <aside className={`${mobileMenuOpen ? 'flex' : 'hidden'} md:flex fixed md:sticky top-0 left-0 z-50 h-screen w-72 bg-[#1e3a8a] text-white p-4 flex-col shadow-2xl md:shadow-none shrink-0`}>
+              <div className="flex items-center justify-between md:hidden mb-3">
+                <span className="font-black text-sm">Menu Guru</span>
+                <button onClick={() => setMobileMenuOpen(false)} className="text-white/80 text-lg font-bold">✕</button>
+              </div>
+              <div className="bg-white/10 border border-white/15 rounded-2xl p-4 mb-4 space-y-1">
+                <p className="text-[11px] text-blue-200">Sekolah Aktif:</p>
+                <p className="text-xs font-extrabold text-amber-400 leading-snug">{currentUser.schoolName || 'MI Al Wathaniyah 02 Songgom'}</p>
+                <p className="text-[11px] text-blue-100 pt-0.5">Guru: {currentUser.name}</p>
+              </div>
+              <nav className="flex-1 overflow-y-auto space-y-1 pr-1 text-sm">
+                {menuItems.map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => { setTab(item.id); setMobileMenuOpen(false); }}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl flex items-center gap-3 transition ${
+                      tab === item.id ? 'bg-amber-400 text-slate-900 font-extrabold shadow-md' : 'text-blue-50 hover:bg-white/10 font-medium'
+                    }`}
+                  >
+                    <span className="text-base">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </button>
+                ))}
               </nav>
-              <button onClick={onLogout} className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 rounded-xl text-sm font-bold">
-                Keluar
+              <button onClick={onLogout} className="mt-4 w-full py-3 bg-[#4338ca]/60 hover:bg-rose-600 border border-white/15 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition">
+                <span>↪</span> <span>Keluar Akun</span>
               </button>
             </aside>
 
-            <main className="flex-1 p-6 space-y-6">
-              <div className="bg-white p-5 rounded-3xl shadow-sm">
-                <h2 className="text-xl font-bold">Selamat Datang, {currentUser.name}</h2>
-                <p className="text-xs text-slate-500">Portal Guru • MI Al Wathaniyah 02 Songgom</p>
-              </div>
+            {mobileMenuOpen && <div onClick={() => setMobileMenuOpen(false)} className="fixed inset-0 bg-black/40 z-40 md:hidden"></div>}
+
+            <main className="flex-1 p-5 sm:p-7 space-y-6">
+              {tab === 'dashboard' && (
+                <div className="space-y-6">
+                  <div className="bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 text-white p-6 sm:p-8 rounded-3xl shadow-lg space-y-3">
+                    <h2 className="text-2xl sm:text-3xl font-black">PINTAR KELAS 6</h2>
+                    <p className="text-xs sm:text-sm text-blue-100 max-w-xl leading-relaxed">
+                      Kelola materi, bank soal, dan ujian online serta pantau rekam nilai siswa <span className="text-amber-300 font-bold">{currentUser.schoolName || 'MI Al Wathaniyah 02 Songgom'}</span> dengan mudah dan akurat.
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      <button onClick={() => setTab('materials')} className="px-4 py-2 bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold rounded-xl text-xs shadow">+ Upload Materi / LKPD</button>
+                      <button onClick={() => syncFromSupabase()} className="px-4 py-2 bg-white/15 hover:bg-white/25 text-white font-bold rounded-xl text-xs">↻ Sinkronkan Supabase ({dbStatus})</button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-white p-5 rounded-3xl border shadow-sm"><p className="text-xs text-slate-500">Total Siswa</p><p className="text-3xl font-black text-blue-900 mt-1">{students.length}</p></div>
+                    <div className="bg-white p-5 rounded-3xl border shadow-sm"><p className="text-xs text-slate-500">Materi &amp; LKPD</p><p className="text-3xl font-black text-indigo-700 mt-1">{materials.length}</p></div>
+                    <div className="bg-white p-5 rounded-3xl border shadow-sm"><p className="text-xs text-slate-500">Bank Soal</p><p className="text-3xl font-black text-emerald-700 mt-1">{questions.length}</p></div>
+                    <div className="bg-white p-5 rounded-3xl border shadow-sm"><p className="text-xs text-slate-500">Ujian Aktif</p><p className="text-3xl font-black text-amber-600 mt-1">{exams.length}</p></div>
+                  </div>
+                </div>
+              )}
 
               {tab === 'materials' && (
                 <div className="space-y-6">
-                  <form onSubmit={handleAddMaterial} className="bg-white p-5 rounded-3xl shadow-sm space-y-3 max-w-2xl">
-                    <h3 className="font-bold text-sm">Tambah Materi Baru</h3>
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <select value={newSubject} onChange={e => setNewSubject(e.target.value)} className="px-3 py-2 bg-slate-50 border rounded-xl text-sm">
-                        <option>Matematika</option>
-                        <option>Bahasa Indonesia</option>
-                        <option>IPAS</option>
-                      </select>
-                      <input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Judul Materi" required className="flex-1 px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                  <form onSubmit={handleSaveMaterial} className="bg-white p-5 rounded-3xl shadow-sm space-y-3 max-w-3xl">
+                    <h3 className="font-bold text-sm">{editingMatId ? 'Edit Materi / LKPD' : 'Upload Materi, LKPD Bergambar, atau Video'}</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <select value={newSubject} onChange={e => setNewSubject(e.target.value)} className="px-3 py-2 bg-slate-50 border rounded-xl text-sm"><option>Matematika</option><option>Bahasa Indonesia</option><option>IPAS</option></select>
+                      <select value={newCategory} onChange={e => setNewCategory(e.target.value)} className="px-3 py-2 bg-slate-50 border rounded-xl text-sm"><option>LKPD Bergambar</option><option>Materi Belajar</option><option>Video Pembelajaran</option></select>
                     </div>
-                    <textarea value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="Penjelasan singkat materi..." rows="2" className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm"></textarea>
-                    <button type="submit" className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl text-sm">Simpan Materi</button>
+                    <input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Judul Materi / LKPD" required className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                    <textarea value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="Penjelasan materi atau petunjuk LKPD..." rows="2" className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm"></textarea>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input type="url" value={newImageUrl.startsWith('data:') ? '' : newImageUrl} onChange={e => setNewImageUrl(e.target.value)} placeholder="Link URL Gambar (opsional)" className="px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                      <input type="file" accept="image/*" onChange={handleImageUpload} className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs" />
+                    </div>
+                    {newImageUrl && <img src={newImageUrl} alt="Pratinjau" className="max-h-36 rounded-xl border object-contain bg-slate-50" />}
+                    <input type="url" value={newVideoUrl} onChange={e => setNewVideoUrl(e.target.value)} placeholder="Link Video YouTube (opsional)" className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                    <div className="flex gap-2">
+                      <button type="submit" className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl text-sm">{editingMatId ? 'Simpan Perubahan' : 'Simpan Materi'}</button>
+                      {editingMatId && <button type="button" onClick={resetMatForm} className="px-4 py-2 bg-slate-200 text-slate-700 font-bold rounded-xl text-sm">Batal</button>}
+                    </div>
                   </form>
-
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {materials.map(m => (
-                      <div key={m.id} className="bg-white p-5 rounded-3xl border shadow-sm">
-                        <span className="text-xs font-bold text-blue-700 bg-blue-100 px-2.5 py-1 rounded-lg">{m.subject}</span>
-                        <h3 className="font-bold mt-2">{m.title}</h3>
-                        <p className="text-xs text-slate-600 mt-1">{m.explanation}</p>
+                    {materials.map(m => {
+                      const embedUrl = getYouTubeEmbedUrl(m.videoUrl);
+                      return (
+                        <div key={m.id} className="bg-white p-5 rounded-3xl border shadow-sm space-y-2">
+                          <div className="flex justify-between items-start gap-2">
+                            <span className="text-xs font-bold text-blue-700 bg-blue-100 px-2.5 py-1 rounded-lg">{m.subject} • {m.category || 'Materi'}</span>
+                            <div className="flex gap-1">
+                              <button onClick={() => handleEditMaterial(m)} className="text-xs px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg font-bold">Edit</button>
+                              <button onClick={() => handleDeleteMaterial(m.id)} className="text-xs px-2.5 py-1 bg-rose-100 text-rose-700 rounded-lg font-bold">Hapus</button>
+                            </div>
+                          </div>
+                          <h3 className="font-bold">{m.title}</h3>
+                          <p className="text-xs text-slate-600">{m.explanation}</p>
+                          {m.imageUrl && <img src={m.imageUrl} alt={m.title} className="w-full max-h-44 object-contain rounded-xl border bg-slate-50" />}
+                          {embedUrl && <div className="aspect-video w-full rounded-xl overflow-hidden border"><iframe src={embedUrl} title={m.title} className="w-full h-full" allowFullScreen></iframe></div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {tab === 'questions' && (
+                <div className="space-y-6">
+                  <form onSubmit={handleSaveQuestion} className="bg-white p-5 rounded-3xl shadow-sm space-y-3 max-w-3xl">
+                    <h3 className="font-bold text-sm">{editingQId ? 'Edit Soal' : 'Tambah Soal Baru'}</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <select value={qSubject} onChange={e => setQSubject(e.target.value)} className="px-3 py-2 bg-slate-50 border rounded-xl text-sm"><option>Matematika</option><option>Bahasa Indonesia</option><option>IPAS</option></select>
+                      <select value={qAnswer} onChange={e => setQAnswer(e.target.value)} className="px-3 py-2 bg-slate-50 border rounded-xl text-sm"><option value="A">Kunci Jawaban: A</option><option value="B">Kunci Jawaban: B</option><option value="C">Kunci Jawaban: C</option><option value="D">Kunci Jawaban: D</option></select>
+                    </div>
+                    <textarea value={qText} onChange={e => setQText(e.target.value)} placeholder="Tuliskan pertanyaan soal..." rows="2" required className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm"></textarea>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input type="text" value={qOptA} onChange={e => setQOptA(e.target.value)} placeholder="Pilihan A" required className="px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                      <input type="text" value={qOptB} onChange={e => setQOptB(e.target.value)} placeholder="Pilihan B" required className="px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                      <input type="text" value={qOptC} onChange={e => setQOptC(e.target.value)} placeholder="Pilihan C" required className="px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                      <input type="text" value={qOptD} onChange={e => setQOptD(e.target.value)} placeholder="Pilihan D" required className="px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                    </div>
+                    <input type="text" value={qExplain} onChange={e => setQExplain(e.target.value)} placeholder="Pembahasan singkat (opsional)" className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                    <div className="flex gap-2">
+                      <button type="submit" className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl text-sm">{editingQId ? 'Simpan Perubahan' : 'Tambah Soal'}</button>
+                      {editingQId && <button type="button" onClick={resetQForm} className="px-4 py-2 bg-slate-200 text-slate-700 font-bold rounded-xl text-sm">Batal</button>}
+                    </div>
+                  </form>
+                  <div className="space-y-3">
+                    {questions.map((q, idx) => (
+                      <div key={q.id} className="bg-white p-5 rounded-3xl border shadow-sm space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs font-bold text-indigo-700 bg-indigo-100 px-2.5 py-1 rounded-lg">#{idx + 1} • {q.subject} • Kunci: {q.answer}</span>
+                          <div className="flex gap-1">
+                            <button onClick={() => handleEditQuestion(q)} className="text-xs px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg font-bold">Edit</button>
+                            <button onClick={() => handleDeleteQuestion(q.id)} className="text-xs px-2.5 py-1 bg-rose-100 text-rose-700 rounded-lg font-bold">Hapus</button>
+                          </div>
+                        </div>
+                        <p className="font-semibold text-sm">{q.question}</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-slate-600">
+                          {['A', 'B', 'C', 'D'].map((l, i) => <p key={l}><strong>{l}.</strong> {q.options?.[i]}</p>)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(tab === 'students' || tab === 'sheet') && (
+                <div className="space-y-6">
+                  <div className="bg-white p-5 rounded-3xl shadow-sm space-y-3 max-w-3xl">
+                    <h3 className="font-bold text-sm">Kaitkan dengan Google Sheet (Format kolom: Nama, NIS, Kelas, Password)</h3>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input type="url" value={sheetUrl} onChange={e => setSheetUrl(e.target.value)} placeholder="Tempel link Google Sheet atau CSV publik..." className="flex-1 px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                      <button type="button" onClick={handleImportGoogleSheet} disabled={isImportingSheet} className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold disabled:opacity-60">{isImportingSheet ? 'Menarik Data...' : 'Tarik dari Google Sheet'}</button>
+                      <button type="button" onClick={handleExportStudentsCsv} className="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold">Export CSV</button>
+                    </div>
+                  </div>
+                  <form onSubmit={handleAddStudent} className="bg-white p-5 rounded-3xl shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-2 max-w-3xl">
+                    <input type="text" value={stuName} onChange={e => setStuName(e.target.value)} placeholder="Nama Siswa" required className="sm:col-span-2 px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                    <input type="text" value={stuNis} onChange={e => setStuNis(e.target.value)} placeholder="NIS" required className="px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                    <input type="text" value={stuClass} onChange={e => setStuClass(e.target.value)} placeholder="Kelas" className="px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                    <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold">+ Tambah</button>
+                  </form>
+                  <div className="bg-white p-5 rounded-3xl border shadow-sm overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="text-xs text-slate-500 border-b"><tr><th className="py-2">Nama</th><th>NIS</th><th>Kelas</th><th>Sandi</th><th className="text-right">Aksi</th></tr></thead>
+                      <tbody>
+                        {students.map(s => (
+                          <tr key={s.id} className="border-b last:border-0">
+                            <td className="py-2.5 font-semibold">{s.name}</td><td>{s.nis}</td><td>{s.class || '6A'}</td><td className="text-slate-500">{s.passwordPlain || '123'}</td>
+                            <td className="text-right"><button onClick={() => handleDeleteStudent(s.id)} className="text-xs px-2.5 py-1 bg-rose-100 text-rose-700 rounded-lg font-bold">Hapus</button></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {tab === 'classes' && (
+                <div className="bg-white p-6 rounded-3xl border shadow-sm space-y-3">
+                  <h3 className="font-bold text-lg">Data Kelas</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {['6A', '6B', '6C'].map(cls => (
+                      <div key={cls} className="p-5 rounded-2xl bg-slate-50 border flex items-center justify-between">
+                        <div><p className="font-black text-blue-900">Kelas {cls}</p><p className="text-xs text-slate-500">{students.filter(s => (s.class || '6A') === cls).length} siswa</p></div>
+                        <span className="text-2xl">🏫</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {tab === 'subjects' && (
+                <div className="bg-white p-6 rounded-3xl border shadow-sm space-y-3">
+                  <h3 className="font-bold text-lg">Mata Pelajaran</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {['Matematika', 'Bahasa Indonesia', 'IPAS'].map(sub => (
+                      <div key={sub} className="p-5 rounded-2xl bg-slate-50 border space-y-1">
+                        <p className="font-black text-blue-900">{sub}</p>
+                        <p className="text-xs text-slate-500">{materials.filter(m => m.subject === sub).length} materi • {questions.filter(q => q.subject === sub).length} soal</p>
                       </div>
                     ))}
                   </div>
@@ -459,46 +871,273 @@
                   ))}
                 </div>
               )}
+
+              {tab === 'results' && (
+                <div className="bg-white p-6 rounded-3xl border shadow-sm space-y-2">
+                  <h3 className="font-bold text-lg">Hasil &amp; Rekap Nilai</h3>
+                  <p className="text-xs text-slate-500">Rekap nilai siswa yang telah menyelesaikan ujian akan tampil di sini.</p>
+                </div>
+              )}
+
+              {tab === 'password' && (
+                <form onSubmit={handleChangePassword} className="bg-white p-6 rounded-3xl shadow-sm max-w-md space-y-3">
+                  <h3 className="font-bold text-base">Ganti Sandi Guru</h3>
+                  <input type="password" value={oldPass} onChange={e => setOldPass(e.target.value)} placeholder="Sandi Lama" required className="w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm" />
+                  <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="Sandi Baru (min. 4 karakter)" required className="w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm" />
+                  <input type="password" value={confirmPass} onChange={e => setConfirmPass(e.target.value)} placeholder="Konfirmasi Sandi Baru" required className="w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm" />
+                  <button type="submit" className="w-full py-2.5 bg-blue-600 text-white font-bold rounded-xl text-sm">Simpan Sandi Baru</button>
+                </form>
+              )}
             </main>
           </div>
         );
       }
 
-      function StudentDashboard({ currentUser, materials, exams, onLogout }) {
+      function StudentDashboard({ currentUser, materials, questions, exams, onLogout }) {
+        const [tab, setTab] = useState('materi');
+        const [subjectFilter, setSubjectFilter] = useState('Semua');
+        const [selectedAnswers, setSelectedAnswers] = useState({});
+        const [showResult, setShowResult] = useState(false);
+
+        const [activeExam, setActiveExam] = useState(null);
+        const [examCodeInput, setExamCodeInput] = useState('');
+        const [examCodeError, setExamCodeError] = useState('');
+        const [examAnswers, setExamAnswers] = useState({});
+        const [examSubmitted, setExamSubmitted] = useState(false);
+        const [currentExamIdx, setCurrentExamIdx] = useState(0);
+        const [timeLeft, setTimeLeft] = useState(0);
+        const [examHistory, setExamHistory] = useState(() => loadFromStorage(STORAGE_KEYS.ATTEMPTS, []));
+
+        const filteredMaterials = subjectFilter === 'Semua' ? materials : materials.filter(m => m.subject === subjectFilter);
+        const filteredQuestions = subjectFilter === 'Semua' ? questions : questions.filter(q => q.subject === subjectFilter);
+
+        const calculateScore = (qs, ansMap) => {
+          if (!qs.length) return 0;
+          const correct = qs.filter(q => ansMap[q.id] === q.answer).length;
+          return Math.round((correct / qs.length) * 100);
+        };
+
+        const formatTime = (secs) => {
+          const m = String(Math.floor(secs / 60)).padStart(2, '0');
+          const s = String(secs % 60).padStart(2, '0');
+          return `${m} : ${s}`;
+        };
+
+        const handleFinishExam = () => {
+          if (!activeExam || examSubmitted) return;
+          const examQs = questions.filter(q => q.subject === activeExam.subject);
+          const score = calculateScore(examQs, examAnswers);
+          const record = {
+            id: 'att-' + Date.now(), examTitle: activeExam.title, subject: activeExam.subject,
+            score, date: new Date().toLocaleDateString('id-ID')
+          };
+          const updated = [record, ...examHistory];
+          setExamHistory(updated);
+          saveToStorage(STORAGE_KEYS.ATTEMPTS, updated);
+          setExamSubmitted(true);
+        };
+
+        useEffect(() => {
+          if (!activeExam || examSubmitted || timeLeft <= 0) return;
+          const timer = setInterval(() => {
+            setTimeLeft(prev => {
+              if (prev <= 1) {
+                clearInterval(timer);
+                handleFinishExam();
+                return 0;
+              }
+              return prev - 1;
+            });
+          }, 1000);
+          return () => clearInterval(timer);
+        }, [activeExam, examSubmitted, timeLeft]);
+
+        const handleStartByCode = (e) => {
+          e.preventDefault();
+          const code = examCodeInput.trim().toUpperCase();
+          const found = exams.find(ex => String(ex.code || '').toUpperCase() === code);
+          if (!found) {
+            setExamCodeError('Kode ujian tidak ditemukan. Periksa kembali kode dari gurumu.');
+            return;
+          }
+          setExamCodeError('');
+          setActiveExam(found);
+          setExamAnswers({});
+          setExamSubmitted(false);
+          setCurrentExamIdx(0);
+          setTimeLeft((Number(found.duration) || 15) * 60);
+        };
+
         return (
           <div className="min-h-screen bg-slate-50">
-            <header className="bg-white border-b px-6 py-4 flex justify-between items-center">
-              <div>
-                <h1 className="font-black text-lg text-blue-900">PINTAR KELAS 6</h1>
-                <p className="text-xs text-slate-500">Halo, {currentUser.name} ({currentUser.class})</p>
-              </div>
-              <button onClick={onLogout} className="px-4 py-2 bg-rose-50 text-rose-600 rounded-xl text-xs font-bold">Keluar</button>
-            </header>
-            <main className="p-6 max-w-5xl mx-auto space-y-6">
-              <div>
-                <h2 className="font-bold text-lg mb-3">Materi Belajar</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {materials.map(m => (
-                    <div key={m.id} className="bg-white p-5 rounded-3xl border shadow-sm">
-                      <span className="text-xs font-bold text-blue-700 bg-blue-100 px-2.5 py-1 rounded-lg">{m.subject}</span>
-                      <h3 className="font-bold mt-2">{m.title}</h3>
-                      <p className="text-xs text-slate-600 mt-2">{m.explanation}</p>
+            {!activeExam && (
+              <>
+                <header className="bg-white border-b border-slate-200 px-5 py-3.5 sticky top-0 z-30">
+                  <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-2xl bg-amber-400 flex items-center justify-center text-2xl shadow-sm shrink-0">🎒</div>
+                      <div>
+                        <h1 className="font-black text-base sm:text-lg text-slate-900 leading-tight">PINTAR KELAS 6</h1>
+                        <p className="text-[11px] text-slate-500">{currentUser.schoolName || 'MI Al Wathaniyah 02 Songgom'} — Kelas {currentUser.class || '6A'}</p>
+                      </div>
                     </div>
+                    <button onClick={onLogout} className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0">
+                      <span>↪</span> <span>Keluar</span>
+                    </button>
+                  </div>
+                </header>
+
+                <div className="bg-white border-b border-slate-200 sticky top-[69px] z-20">
+                  <div className="max-w-3xl mx-auto flex items-center justify-between px-4 text-xs sm:text-sm font-bold">
+                    <button onClick={() => setTab('materi')} className={`flex-1 py-3.5 border-b-2 transition flex items-center justify-center gap-1.5 ${tab === 'materi' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500'}`}><span>📖</span> <span>Materi Belajar</span></button>
+                    <button onClick={() => setTab('latihan')} className={`flex-1 py-3.5 border-b-2 transition flex items-center justify-center gap-1.5 ${tab === 'latihan' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500'}`}><span>❓</span> <span>Latihan Soal</span></button>
+                    <button onClick={() => setTab('ujian')} className={`flex-1 py-3.5 border-b-2 transition flex items-center justify-center gap-1.5 ${tab === 'ujian' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500'}`}><span>🏅</span> <span>Ujian Online</span></button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            <main className="p-4 sm:p-6 max-w-3xl mx-auto space-y-5">
+              {!activeExam && (tab === 'materi' || tab === 'latihan') && (
+                <div className="flex flex-wrap gap-2">
+                  {['Semua', 'Matematika', 'Bahasa Indonesia', 'IPAS'].map(sub => (
+                    <button key={sub} onClick={() => { setSubjectFilter(sub); setShowResult(false); }} className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${subjectFilter === sub ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600'}`}>{sub}</button>
                   ))}
                 </div>
-              </div>
-              <div>
-                <h2 className="font-bold text-lg mb-3">Ujian Aktif</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {exams.map(ex => (
-                    <div key={ex.id} className="bg-white p-5 rounded-3xl border shadow-sm">
-                      <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg">{ex.subject} • Kode: {ex.code}</span>
-                      <h3 className="font-bold mt-2">{ex.title}</h3>
-                      <p className="text-xs text-slate-500 mt-1">Durasi: {ex.duration} menit</p>
+              )}
+
+              {tab === 'materi' && (
+                <div className="space-y-5">
+                  <div className="bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-700 text-white p-6 rounded-3xl shadow-md space-y-2">
+                    <h2 className="text-xl sm:text-2xl font-black">Pilih Materi Belajar Kelas 6</h2>
+                    <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">Pelajari materi Matematika dan Bahasa Indonesia sebelum mengerjakan latihan dan ujian.</p>
+                  </div>
+                  <div className="space-y-4">
+                    {filteredMaterials.map(m => {
+                      const embedUrl = getYouTubeEmbedUrl(m.videoUrl);
+                      return (
+                        <div key={m.id} className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+                          <span className="inline-block text-xs font-bold text-blue-700 bg-blue-100 px-3 py-1 rounded-full">{m.subject}</span>
+                          <h3 className="font-black text-lg text-slate-900">{m.title}</h3>
+                          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{m.explanation}</p>
+                          {m.imageUrl && <img src={m.imageUrl} alt={m.title} className="w-full max-h-60 object-contain rounded-2xl border bg-slate-50" />}
+                          {embedUrl && <div className="aspect-video w-full rounded-2xl overflow-hidden border"><iframe src={embedUrl} title={m.title} className="w-full h-full" allowFullScreen></iframe></div>}
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                            <span className="text-xs font-bold text-blue-700">Kurikulum SD/MI</span>
+                            <button onClick={() => setTab('latihan')} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm">Pelajari Materi</button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {tab === 'latihan' && (
+                <div className="space-y-4">
+                  {filteredQuestions.map((q, idx) => (
+                    <div key={q.id} className="bg-white p-5 rounded-3xl border shadow-sm space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-indigo-700 bg-indigo-100 px-2.5 py-1 rounded-lg">Soal #{idx + 1} • {q.subject}</span>
+                        {showResult && <span className={`text-xs font-bold px-2.5 py-1 rounded-lg ${selectedAnswers[q.id] === q.answer ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{selectedAnswers[q.id] === q.answer ? 'Benar ✓' : `Salah (Kunci: ${q.answer})`}</span>}
+                      </div>
+                      <p className="font-semibold text-sm">{q.question}</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {['A', 'B', 'C', 'D'].map((label, i) => (
+                          <button key={label} type="button" onClick={() => !showResult && setSelectedAnswers({ ...selectedAnswers, [q.id]: label })} className={`text-left px-3.5 py-2.5 rounded-xl border text-xs ${selectedAnswers[q.id] === label ? 'bg-blue-600 text-white border-blue-600 font-bold' : 'bg-slate-50'}`}>{label}. {q.options?.[i] || ''}</button>
+                        ))}
+                      </div>
+                      {showResult && q.explanation && <p className="text-xs text-slate-600 bg-amber-50 border border-amber-200 p-3 rounded-xl"><strong>Pembahasan:</strong> {q.explanation}</p>}
                     </div>
                   ))}
+                  <div className="flex items-center justify-between bg-white p-4 rounded-2xl border shadow-sm">
+                    {showResult ? <p className="text-sm font-bold text-emerald-700">Skor Latihan: {calculateScore(filteredQuestions, selectedAnswers)} / 100</p> : <p className="text-xs text-slate-500">Pilih jawaban, lalu klik Periksa.</p>}
+                    {showResult ? <button onClick={() => { setSelectedAnswers({}); setShowResult(false); }} className="px-5 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold">Ulangi</button> : <button onClick={() => setShowResult(true)} className="px-5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">Periksa Jawaban</button>}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {tab === 'ujian' && !activeExam && (
+                <div className="space-y-5">
+                  <form onSubmit={handleStartByCode} className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm text-center space-y-4">
+                    <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-3xl">🔑</div>
+                    <div>
+                      <h2 className="text-2xl font-black text-slate-900">Masukkan Kode Ujian</h2>
+                      <p className="text-xs sm:text-sm text-slate-500 mt-1">Dapatkan kode ujian dari guru pengampu di kelasmu.</p>
+                    </div>
+                    <input type="text" value={examCodeInput} onChange={(e) => { setExamCodeInput(e.target.value); setExamCodeError(''); }} placeholder="CTH: MTK6A01" className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-center font-bold tracking-widest uppercase text-slate-700" />
+                    {examCodeError && <p className="text-xs text-rose-600 font-semibold">{examCodeError}</p>}
+                    <button type="submit" className="w-full py-3.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-extrabold rounded-2xl text-sm shadow-sm">Mulai Mengerjakan Ujian</button>
+                  </form>
+                  <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 className="font-black text-base text-slate-900">Daftar Ujian Tersedia</h3>
+                    {exams.map(ex => (
+                      <div key={ex.id} className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+                        <span className="inline-block text-xs font-bold text-blue-700 bg-blue-100 px-3 py-1 rounded-full">{ex.subject}</span>
+                        <h4 className="font-black text-base text-slate-900">{ex.title}</h4>
+                        <p className="text-xs text-slate-500">🕒 Durasi: {ex.duration} Menit | Kode: <strong className="text-blue-700">{ex.code}</strong></p>
+                        <button onClick={() => { setActiveExam(ex); setExamAnswers({}); setExamSubmitted(false); setCurrentExamIdx(0); setTimeLeft((Number(ex.duration) || 15) * 60); }} className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm">Mulai Ujian Ini</button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {tab === 'ujian' && activeExam && (() => {
+                const examQs = questions.filter(q => q.subject === activeExam.subject);
+                const currentQ = examQs[currentExamIdx];
+                return (
+                  <div className="space-y-5">
+                    <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-black text-sm sm:text-base text-slate-900">{activeExam.title}</h3>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{currentUser.name} ({currentUser.schoolName || 'MI Al Wathaniyah 02 Songgom'})</p>
+                      </div>
+                      <div className={`px-3.5 py-2 rounded-2xl border font-mono text-sm sm:text-base font-black flex items-center gap-1.5 shrink-0 ${timeLeft <= 120 && !examSubmitted ? 'bg-rose-50 border-rose-300 text-rose-600 animate-pulse' : 'bg-amber-50 border-amber-300 text-amber-700'}`}>
+                        <span>🕒</span><span>{formatTime(timeLeft)}</span>
+                      </div>
+                    </div>
+                    {examSubmitted ? (
+                      <div className="bg-white p-8 rounded-3xl border shadow-sm text-center space-y-4">
+                        <div className="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-3xl font-black">✓</div>
+                        <h3 className="text-xl font-black">Ujian Selesai!</h3>
+                        <div className="inline-block bg-emerald-50 border border-emerald-200 px-8 py-4 rounded-2xl">
+                          <p className="text-xs text-emerald-700 font-semibold">Nilai Akhir Anda</p>
+                          <p className="text-4xl font-black text-emerald-700">{calculateScore(examQs, examAnswers)}</p>
+                        </div>
+                        <div><button onClick={() => setActiveExam(null)} className="px-6 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-bold">Kembali ke Daftar Ujian</button></div>
+                      </div>
+                    ) : (
+                      <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-blue-700 bg-blue-50 px-3 py-1 rounded-full">Soal Nomor {currentExamIdx + 1} dari {examQs.length}</span>
+                          <span className="text-xs text-slate-400 font-semibold">Pilihan Ganda</span>
+                        </div>
+                        <p className="font-bold text-base text-slate-900">{currentQ?.question}</p>
+                        <div className="space-y-3">
+                          {['A', 'B', 'C', 'D'].map((label, i) => {
+                            const picked = examAnswers[currentQ.id] === label;
+                            return (
+                              <button key={label} type="button" onClick={() => setExamAnswers({ ...examAnswers, [currentQ.id]: label })} className={`w-full text-left px-4 py-3.5 rounded-2xl border text-sm flex items-center gap-3.5 transition ${picked ? 'bg-blue-50 border-blue-600 text-blue-900 font-bold' : 'bg-white border-slate-200 text-slate-700'}`}>
+                                <span className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${picked ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{label}</span>
+                                <span>{label}. {currentQ.options?.[i] || ''}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="flex items-center justify-between pt-3">
+                          <button type="button" disabled={currentExamIdx === 0} onClick={() => setCurrentExamIdx(prev => Math.max(0, prev - 1))} className="px-5 py-2.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-500 disabled:opacity-50">Sebelumnya</button>
+                          {currentExamIdx < examQs.length - 1 ? (
+                            <button type="button" onClick={() => setCurrentExamIdx(prev => Math.min(examQs.length - 1, prev + 1))} className="px-6 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">Selanjutnya</button>
+                          ) : (
+                            <button type="button" onClick={handleFinishExam} className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Selesai &amp; Kumpulkan</button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </main>
           </div>
         );
