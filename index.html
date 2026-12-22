@@ -279,7 +279,7 @@
                       Belajar, Berlatih, &amp; Berprestasi di <span className="text-amber-400">Kelas 6</span>
                     </h2>
                     <p className="text-sm sm:text-lg text-blue-100 leading-relaxed max-w-2xl mx-auto">
-                      Akses materi belajar, LKPD bergambar, video pembelajaran, latihan soal, hingga ujian online berkode unik yang terhubung langsung dengan guru.
+                      Akses materi belajar, LKPD bergambar, PDF, Word, video pembelajaran, latihan soal, hingga ujian online berkode unik yang terhubung langsung dengan guru.
                     </p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
                       <button onClick={() => setView('login-student')} className="px-8 py-4 bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold rounded-2xl shadow-xl text-sm sm:text-base">
@@ -448,6 +448,9 @@
         const [newDesc, setNewDesc] = useState('');
         const [newImageUrl, setNewImageUrl] = useState('');
         const [newVideoUrl, setNewVideoUrl] = useState('');
+        const [newFileUrl, setNewFileUrl] = useState('');
+        const [newFileName, setNewFileName] = useState('');
+        const [newFileType, setNewFileType] = useState('');
 
         const [editingQId, setEditingQId] = useState(null);
         const [qSubject, setQSubject] = useState('Matematika');
@@ -477,6 +480,9 @@
           setNewDesc('');
           setNewImageUrl('');
           setNewVideoUrl('');
+          setNewFileUrl('');
+          setNewFileName('');
+          setNewFileType('');
         };
 
         const handleImageUpload = (e) => {
@@ -487,19 +493,37 @@
           reader.readAsDataURL(file);
         };
 
+        const handleDocumentUpload = (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            setNewFileUrl(String(reader.result || ''));
+            setNewFileName(file.name);
+            setNewFileType(file.type || '');
+          };
+          reader.readAsDataURL(file);
+        };
+
         const handleSaveMaterial = (e) => {
           e.preventDefault();
           if (!newTitle.trim()) return;
+          const docPayload = {
+            subject: newSubject,
+            category: newCategory,
+            title: newTitle.trim(),
+            explanation: newDesc.trim(),
+            imageUrl: newImageUrl.trim(),
+            videoUrl: newVideoUrl.trim(),
+            fileUrl: newFileUrl.trim(),
+            fileName: newFileName.trim(),
+            fileType: newFileType.trim()
+          };
           if (editingMatId) {
-            setMaterials(materials.map(m => m.id === editingMatId ? {
-              ...m, subject: newSubject, category: newCategory, title: newTitle.trim(), explanation: newDesc.trim(), imageUrl: newImageUrl.trim(), videoUrl: newVideoUrl.trim()
-            } : m));
+            setMaterials(materials.map(m => m.id === editingMatId ? { ...m, ...docPayload } : m));
             showToast('Materi berhasil diperbarui!');
           } else {
-            const item = {
-              id: 'mat-' + Date.now(), subject: newSubject, class: '6A', category: newCategory,
-              title: newTitle.trim(), explanation: newDesc.trim(), imageUrl: newImageUrl.trim(), videoUrl: newVideoUrl.trim()
-            };
+            const item = { id: 'mat-' + Date.now(), class: '6A', ...docPayload };
             setMaterials([item, ...materials]);
             showToast('Materi berhasil ditambahkan!');
           }
@@ -514,6 +538,9 @@
           setNewDesc(m.explanation || '');
           setNewImageUrl(m.imageUrl || '');
           setNewVideoUrl(m.videoUrl || '');
+          setNewFileUrl(m.fileUrl || '');
+          setNewFileName(m.fileName || '');
+          setNewFileType(m.fileType || '');
         };
 
         const handleDeleteMaterial = (id) => {
@@ -718,19 +745,35 @@
               {tab === 'materials' && (
                 <div className="space-y-6">
                   <form onSubmit={handleSaveMaterial} className="bg-white p-5 rounded-3xl shadow-sm space-y-3 max-w-3xl">
-                    <h3 className="font-bold text-sm">{editingMatId ? 'Edit Materi / LKPD' : 'Upload Materi, LKPD Bergambar, atau Video'}</h3>
+                    <h3 className="font-bold text-sm">{editingMatId ? 'Edit Materi / LKPD / Dokumen' : 'Upload Materi (PDF, Word, PPT, Gambar, Video)'}</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <select value={newSubject} onChange={e => setNewSubject(e.target.value)} className="px-3 py-2 bg-slate-50 border rounded-xl text-sm"><option>Matematika</option><option>Bahasa Indonesia</option><option>IPAS</option></select>
-                      <select value={newCategory} onChange={e => setNewCategory(e.target.value)} className="px-3 py-2 bg-slate-50 border rounded-xl text-sm"><option>LKPD Bergambar</option><option>Materi Belajar</option><option>Video Pembelajaran</option></select>
+                      <select value={newCategory} onChange={e => setNewCategory(e.target.value)} className="px-3 py-2 bg-slate-50 border rounded-xl text-sm"><option>LKPD Bergambar</option><option>Materi Belajar</option><option>Modul PDF</option><option>Dokumen Word</option><option>Presentasi PPT</option><option>Video Pembelajaran</option></select>
                     </div>
-                    <input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Judul Materi / LKPD" required className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
-                    <textarea value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="Penjelasan materi atau petunjuk LKPD..." rows="2" className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm"></textarea>
+                    <input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Judul Materi / LKPD / Modul" required className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                    <textarea value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="Penjelasan materi atau petunjuk belajar..." rows="2" className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm"></textarea>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <input type="url" value={newImageUrl.startsWith('data:') ? '' : newImageUrl} onChange={e => setNewImageUrl(e.target.value)} placeholder="Link URL Gambar (opsional)" className="px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
-                      <input type="file" accept="image/*" onChange={handleImageUpload} className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs" />
+                      <label className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs flex items-center justify-between gap-2 cursor-pointer">
+                        <span className="font-semibold text-slate-600 shrink-0">Gambar:</span>
+                        <input type="file" accept="image/*" onChange={handleImageUpload} className="w-full text-xs" />
+                      </label>
                     </div>
                     {newImageUrl && <img src={newImageUrl} alt="Pratinjau" className="max-h-36 rounded-xl border object-contain bg-slate-50" />}
-                    <input type="url" value={newVideoUrl} onChange={e => setNewVideoUrl(e.target.value)} placeholder="Link Video YouTube (opsional)" className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input type="url" value={newFileUrl.startsWith('data:') ? '' : newFileUrl} onChange={e => { setNewFileUrl(e.target.value); if (!newFileName) setNewFileName('Dokumen_Materi'); }} placeholder="Link File PDF / Word / Google Drive (opsional)" className="px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
+                      <label className="px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-xl text-xs flex items-center justify-between gap-2 cursor-pointer">
+                        <span className="font-semibold text-blue-700 shrink-0">PDF/Word/PPT:</span>
+                        <input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,.mp4,.webm" onChange={handleDocumentUpload} className="w-full text-xs" />
+                      </label>
+                    </div>
+                    {newFileName && (
+                      <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl text-xs">
+                        <span className="font-bold text-emerald-800 truncate">📎 File siap diunggah: {newFileName}</span>
+                        <button type="button" onClick={() => { setNewFileUrl(''); setNewFileName(''); setNewFileType(''); }} className="text-rose-600 font-bold ml-2 shrink-0">Hapus</button>
+                      </div>
+                    )}
+                    <input type="url" value={newVideoUrl} onChange={e => setNewVideoUrl(e.target.value)} placeholder="Link Video YouTube atau MP4 (opsional)" className="w-full px-3 py-2 bg-slate-50 border rounded-xl text-sm" />
                     <div className="flex gap-2">
                       <button type="submit" className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl text-sm">{editingMatId ? 'Simpan Perubahan' : 'Simpan Materi'}</button>
                       {editingMatId && <button type="button" onClick={resetMatForm} className="px-4 py-2 bg-slate-200 text-slate-700 font-bold rounded-xl text-sm">Batal</button>}
@@ -751,7 +794,13 @@
                           <h3 className="font-bold">{m.title}</h3>
                           <p className="text-xs text-slate-600">{m.explanation}</p>
                           {m.imageUrl && <img src={m.imageUrl} alt={m.title} className="w-full max-h-44 object-contain rounded-xl border bg-slate-50" />}
+                          {m.fileUrl && (
+                            <a href={m.fileUrl} download={m.fileName || m.title} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 rounded-xl text-xs font-bold">
+                              <span>📎</span><span className="truncate max-w-[200px]">{m.fileName || 'Unduh / Buka Dokumen'}</span>
+                            </a>
+                          )}
                           {embedUrl && <div className="aspect-video w-full rounded-xl overflow-hidden border"><iframe src={embedUrl} title={m.title} className="w-full h-full" allowFullScreen></iframe></div>}
+                          {!embedUrl && m.videoUrl && <video src={m.videoUrl} controls className="w-full rounded-xl border max-h-48 bg-black"></video>}
                         </div>
                       );
                     })}
@@ -1021,7 +1070,13 @@
                           <h3 className="font-black text-lg text-slate-900">{m.title}</h3>
                           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{m.explanation}</p>
                           {m.imageUrl && <img src={m.imageUrl} alt={m.title} className="w-full max-h-60 object-contain rounded-2xl border bg-slate-50" />}
+                          {m.fileUrl && (
+                            <a href={m.fileUrl} download={m.fileName || m.title} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 rounded-2xl text-xs font-bold">
+                              <span>📎</span><span>Buka / Unduh: {m.fileName || 'Dokumen Materi'}</span>
+                            </a>
+                          )}
                           {embedUrl && <div className="aspect-video w-full rounded-2xl overflow-hidden border"><iframe src={embedUrl} title={m.title} className="w-full h-full" allowFullScreen></iframe></div>}
+                          {!embedUrl && m.videoUrl && <video src={m.videoUrl} controls className="w-full rounded-2xl border max-h-64 bg-black"></video>}
                           <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                             <span className="text-xs font-bold text-blue-700">Kurikulum SD/MI</span>
                             <button onClick={() => setTab('latihan')} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm">Pelajari Materi</button>
